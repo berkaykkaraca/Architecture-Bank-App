@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Bank Microservices Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            color: #333;
+            margin: 0;
+        }
+
+        h1 {
+            color: #fff;
+            margin-bottom: 40px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            font-size: 2.5rem;
+        }
+
+        /* DASHBOARD GRID */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            width: 100%;
+            max-width: 1100px;
+            margin-bottom: 40px;
+        }
+
+        /* SERVICE CARDS */
+        .card {
+            background: #fff;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            position: relative;
+            transition: all 0.3s ease;
+            border-top: 5px solid #ccc;
+            overflow: hidden;
+        }
+
+        .card h3 {
+            margin-top: 0;
+            color: #1e3c72;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .port-badge {
+            background: #eee;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: #666;
+        }
+
+        /* STATUS INDICATORS */
+        .status-indicator {
+            font-weight: bold;
+            font-size: 0.9rem;
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            margin-top: 10px;
+        }
+
+        .state-up { border-top-color: #28a745; }
+        .state-up .status-indicator { background: #d4edda; color: #155724; }
+        
+        .state-down { border-top-color: #dc3545; opacity: 0.8; }
+        .state-down .status-indicator { background: #f8d7da; color: #721c24; }
+
+        /* ACTIVE PROCESSING ANIMATION */
+        @keyframes pulse-yellow {
+            0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.7); border-color: #ffc107; transform: scale(1); }
+            50% { box-shadow: 0 0 20px 10px rgba(255, 193, 7, 0); border-color: #ffc107; transform: scale(1.05); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); border-color: #ffc107; transform: scale(1); }
+        }
+
+        .processing {
+            animation: pulse-yellow 1s infinite;
+            border-top-color: #ffc107 !important;
+            background-color: #fffbf0;
+        }
+
+        /* Buttons */
+        .btn-kill {
+            width: 100%; margin-top: 15px; padding: 8px; border: none;
+            border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s;
+        }
+        .state-up .btn-kill { background: #ffebee; color: #c62828; border: 1px solid #c62828; }
+        .state-up .btn-kill:hover { background: #c62828; color: white; }
+        
+        .state-down .btn-kill { background: #e8f5e9; color: #2e7d32; border: 1px solid #2e7d32; }
+        .state-down .btn-kill:hover { background: #2e7d32; color: white; }
+
+        /* TRANSACTION PANEL */
+        .control-panel {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 600px; /* Loglar sığsın diye genişlettim */
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        .input-group { margin-bottom: 15px; text-align: left; }
+        label { font-weight: bold; color: #444; display: block; margin-bottom: 5px; }
+        input {
+            width: 100%; box-sizing: border-box; padding: 12px;
+            border: 2px solid #ddd; border-radius: 8px; font-size: 1rem;
+        }
+
+        .btn-transfer {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white; border: none; padding: 15px 30px;
+            font-size: 1.1rem; border-radius: 30px; cursor: pointer;
+            width: 100%; font-weight: bold; margin-top: 10px;
+            box-shadow: 0 5px 15px rgba(30, 60, 114, 0.3);
+            transition: transform 0.2s;
+        }
+        .btn-transfer:active { transform: scale(0.98); }
+        .btn-transfer:disabled { background: #ccc; cursor: not-allowed; }
+
+        /* DETAILED LOGGING STYLES */
+        .log-area {
+            margin-top: 25px;
+            text-align: left;
+            background: #1e1e1e; /* Terminal siyahı */
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.85rem;
+            height: 200px;
+            overflow-y: auto;
+            border: 1px solid #444;
+            color: #ddd;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        
+        .log-item { margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #333; display: flex; }
+        .log-time { color: #888; margin-right: 10px; min-width: 65px; }
+        .log-msg { word-break: break-all; }
+
+        /* Renkli Log Tipleri */
+        .log-info { color: #64b5f6; }   /* Mavi */
+        .log-success { color: #81c784; font-weight: bold; } /* Yeşil */
+        .log-error { color: #e57373; font-weight: bold; } /* Kırmızı */
+        .log-warn { color: #ffb74d; } /* Turuncu */
+        
+    </style>
+</head>
+<body>
+
+    <h1><i class="fas fa-network-wired"></i> Microservices Banking Demo</h1>
+
+    <div class="dashboard">
+        
+        <div class="card state-up" id="card-fraud">
+            <h3>Fraud Check <span class="port-badge">5001</span></h3>
+            <p style="font-size: 0.9rem; color:#666;">Analyses transaction risk.</p>
+            <div id="status-fraud" class="status-indicator">ONLINE</div>
+            <button class="btn-kill" onclick="toggleService(5001, 'fraud')">
+                <i class="fas fa-power-off"></i> Toggle Status
+            </button>
+        </div>
+
+        <div class="card state-up" id="card-transaction">
+            <h3>Orchestrator <span class="port-badge">5003</span></h3>
+            <p style="font-size: 0.9rem; color:#666;">Manages the workflow.</p>
+            <div id="status-transaction" class="status-indicator">ONLINE</div>
+            <button class="btn-kill" onclick="toggleService(5003, 'transaction')">
+                <i class="fas fa-power-off"></i> Toggle Status
+            </button>
+        </div>
+
+        <div class="card state-up" id="card-account">
+            <h3>Account Manager <span class="port-badge">5002</span></h3>
+            <p style="font-size: 0.9rem; color:#666;">Updates user balances.</p>
+            <div id="status-account" class="status-indicator">ONLINE</div>
+            <button class="btn-kill" onclick="toggleService(5002, 'account')">
+                <i class="fas fa-power-off"></i> Toggle Status
+            </button>
+        </div>
+    </div>
+
+    <div class="control-panel">
+        <h2 style="color: #1e3c72; margin-top:0;">Make a Transfer</h2>
+        
+        <div class="input-group">
+            <label>User ID</label>
+            <input type="text" id="userId" value="1" placeholder="e.g. 1">
+        </div>
+        
+        <div class="input-group">
+            <label>Amount (TL)</label>
+            <input type="number" id="amount" value="500" placeholder="e.g. 100">
+        </div>
+
+        <button class="btn-transfer" id="btnSend" onclick="sendMoney()">
+            SEND MONEY <i class="fas fa-paper-plane"></i>
+        </button>
+
+        <div id="resultMessage" style="margin-top: 15px; font-weight: bold; min-height: 20px;"></div>
+
+        <div class="log-area" id="console-log">
+            <div class="log-item">
+                <span class="log-time">System</span>
+                <span class="log-msg log-info">Dashboard initialized. Waiting for commands...</span>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const PORTS = { fraud: 5001, account: 5002, transaction: 5003 };
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    // 1. HEALTH CHECK LOOP (Her 2 saniyede bir)
+    setInterval(checkHealth, 2000);
+    checkHealth(); 
+
+    async function checkHealth() {
+        for (const [name, port] of Object.entries(PORTS)) {
+            const card = document.getElementById(`card-${name}`);
+            if (card.classList.contains('processing')) continue;
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 1000);
+                const response = await fetch(`http://localhost:${port}/health`, { signal: controller.signal });
+                const data = await response.json();
+                
+                updateCardStatus(name, data.status === "UP");
+            } catch (err) {
+                updateCardStatus(name, false);
+            }
+        }
+    }
+
+    function updateCardStatus(name, isUp) {
+        const card = document.getElementById(`card-${name}`);
+        const badge = document.getElementById(`status-${name}`);
+        const btn = card.querySelector('.btn-kill');
+
+        if (isUp) {
+            card.className = "card state-up";
+            badge.innerText = "ONLINE";
+            badge.style.background = "#d4edda"; badge.style.color = "#155724";
+            btn.innerHTML = '<i class="fas fa-bomb"></i> KILL SERVICE';
+        } else {
+            card.className = "card state-down";
+            badge.innerText = "OFFLINE";
+            badge.style.background = "#f8d7da"; badge.style.color = "#721c24";
+            btn.innerHTML = '<i class="fas fa-recycle"></i> RESTART SERVICE';
+        }
+    }
+
+    // --- DETAYLI LOGLU TOGGLE FONKSİYONU ---
+    async function toggleService(port, name) {
+        // Önce bilgi logu atalım
+        addLog(`Sending command to <b>${name.toUpperCase()}</b>...`, 'info');
+
+        try {
+            const response = await fetch(`http://localhost:${port}/toggle-crash`, { method: 'POST' });
+            const data = await response.json();
+            
+            // Backend'den dönen "is_healthy" durumuna göre log basalım
+            if (data.is_healthy) {
+                addLog(`✅ <b>${name.toUpperCase()}</b> is now <b>ONLINE</b> (Service Restarted).`, 'success');
+            } else {
+                addLog(`⛔ <b>${name.toUpperCase()}</b> is now <b>OFFLINE</b> (Service Crashed Manually).`, 'error');
+            }
+
+            setTimeout(checkHealth, 100); 
+        } catch (err) {
+            addLog(`❌ Connection Error: Could not reach <b>${name.toUpperCase()}</b>.`, 'error');
+        }
+    }
+
+    // --- DETAYLI LOGLU PARA GÖNDERME ---
+    async function sendMoney() {
+        const userId = document.getElementById('userId').value;
+        const amount = document.getElementById('amount').value;
+        const btn = document.getElementById('btnSend');
+        const resultDiv = document.getElementById('resultMessage');
+
+        btn.disabled = true;
+        resultDiv.innerText = "Processing...";
+        resultDiv.style.color = "orange";
+        
+        // LOG BAŞLANGIÇ
+        addLog(`🚀 <b>New Transaction Started</b> (User: ${userId}, Amount: ${amount} TL)`, 'info');
+
+        // ADIM 1: Orchestrator
+        highlightCard('transaction', true);
+        await sleep(500); 
+        addLog(`⚙️ <b>Orchestrator</b> received request. Initiating workflow...`, 'info');
+
+        // ADIM 2: Fraud Check
+        highlightCard('fraud', true); 
+        addLog(`🔍 <b>Orchestrator</b> calling <b>Fraud Service</b> for verification...`, 'info');
+        await sleep(800); 
+        highlightCard('fraud', false); 
+
+        // ADIM 3: Account Check (Görsel)
+        highlightCard('account', true);
+        addLog(`💰 <b>Orchestrator</b> calling <b>Account Service</b> for withdrawal...`, 'info');
+        await sleep(800);
+        highlightCard('account', false);
+
+        // GERÇEK İŞLEM SONUCU
+        try {
+            const response = await fetch('http://localhost:5003/transfer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId, amount: amount })
+            });
+
+            const data = await response.json();
+            highlightCard('transaction', false); 
+
+            if(data.status === 'success') {
+                resultDiv.innerText = `✅ SUCCESS! Balance: ${data.new_balance} TL`;
+                resultDiv.style.color = "green";
+                // Detaylı başarı logu
+                addLog(`✅ <b>Fraud Check:</b> PASSED`, 'success');
+                addLog(`✅ <b>Account Debit:</b> SUCCESS`, 'success');
+                addLog(`🎉 <b>Transaction Completed.</b> New Balance: ${data.new_balance} TL`, 'success');
+            } else {
+                resultDiv.innerText = `❌ FAILED: ${data.reason}`;
+                resultDiv.style.color = "red";
+                addLog(`❌ <b>Transaction Failed:</b> ${data.reason}`, 'error');
+                
+                if(data.error_service) {
+                    flashError(data.error_service);
+                    addLog(`⚠️ <b>Diagnostic:</b> Failure originated in ${data.error_service.toUpperCase()}`, 'warn');
+                }
+            }
+
+        } catch (err) {
+            highlightCard('transaction', false);
+            resultDiv.innerText = "⛔ CRITICAL: Orchestrator Unreachable";
+            resultDiv.style.color = "red";
+            flashError('transaction');
+            addLog(`⛔ <b>CRITICAL ERROR:</b> Orchestrator (Transaction Service) is unreachable!`, 'error');
+        }
+
+        btn.disabled = false;
+        addLog('------------------------------------------------', 'info');
+    }
+
+    function highlightCard(name, isActive) {
+        const card = document.getElementById(`card-${name}`);
+        if(isActive) card.classList.add('processing');
+        else card.classList.remove('processing');
+    }
+
+    function flashError(name) {
+        const card = document.getElementById(`card-${name}`);
+        card.style.backgroundColor = "#ffcccc";
+        setTimeout(() => card.style.backgroundColor = "", 1000);
+    }
+
+    // YENİ VE GELİŞMİŞ LOG FONKSİYONU
+    function addLog(msg, type = 'info') {
+        const logArea = document.getElementById('console-log');
+        const time = new Date().toLocaleTimeString();
+        
+        // Type'a göre class belirle
+        let typeClass = 'log-info';
+        if(type === 'success') typeClass = 'log-success';
+        if(type === 'error') typeClass = 'log-error';
+        if(type === 'warn') typeClass = 'log-warn';
+
+        // Logu en üste ekle (prepend)
+        logArea.innerHTML = `
+            <div class="log-item">
+                <span class="log-time">[${time}]</span>
+                <span class="log-msg ${typeClass}">${msg}</span>
+            </div>
+        ` + logArea.innerHTML;
+    }
+</script>
+
+</body>
+</html>
